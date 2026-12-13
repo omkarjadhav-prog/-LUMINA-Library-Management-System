@@ -1,0 +1,1110 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>LUMINA — Intelligent Library Management</title>
+
+    <link rel="stylesheet" href="style.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+</head>
+
+<body>
+
+    <!-- SIDEBAR -->
+
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-icon">L</div>
+
+            <div class="brand-text">
+                <h2>LUMINA</h2>
+                <span>SMART LIBRARY</span>
+            </div>
+        </div>
+
+        <div class="sidebar-label">MAIN MENU</div>
+
+        <ul class="navigation">
+
+            <li class="active" onclick="showPage('dashboard', this)">
+                <span class="nav-icon">◈</span>
+                <span>Dashboard</span>
+            </li>
+
+            <li onclick="showPage('books', this)">
+                <span class="nav-icon">▤</span>
+                <span>Books</span>
+            </li>
+
+            <li onclick="showPage('members', this)">
+                <span class="nav-icon">♙</span>
+                <span>Students</span>
+            </li>
+
+            <li onclick="showPage('issue', this)">
+                <span class="nav-icon">↗</span>
+                <span>Issue Books</span>
+            </li>
+
+            <li onclick="showPage('return', this)">
+                <span class="nav-icon">↙</span>
+                <span>Return Books</span>
+            </li>
+
+            <li onclick="showPage('history', this)">
+                <span class="nav-icon">◷</span>
+                <span>Issue History</span>
+            </li>
+
+        </ul>
+
+        <div class="sidebar-bottom">
+
+            <div class="sidebar-status">
+                <span class="status-dot"></span>
+                System Online
+            </div>
+
+            <p>Intelligent Library Management</p>
+            <small>Version 4.0</small>
+
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+
+    <main class="main">
+
+        <!-- HEADER -->
+
+        <header>
+
+            <div class="header-left">
+
+                <span class="header-label">LUMINA / WORKSPACE</span>
+
+                <h1 id="pageTitle">Dashboard</h1>
+
+                <p>Welcome to your intelligent library workspace.</p>
+
+            </div>
+
+            <div class="admin">
+
+                <div class="admin-avatar">👤</div>
+
+                <div class="admin-details">
+                    <span class="admin-label">SIGNED IN AS</span>
+                    <span id="adminName">Loading...</span>
+                </div>
+
+                <button id="logoutBtn" onclick="logoutAdmin()">
+                    Logout ↗
+                </button>
+
+            </div>
+
+        </header>
+
+
+        <!-- DASHBOARD -->
+
+        <section id="dashboard" class="page">
+
+            <div class="hero-section">
+
+                <div class="hero-content">
+
+                    <span class="hero-tag">
+                        ✦ YOUR LIBRARY, REIMAGINED
+                    </span>
+
+                    <h2 id="welcomeAdmin">Welcome, Admin!</h2>
+
+                    <p>
+                        Organize knowledge, manage your collection
+                        and keep everything running smoothly.
+                    </p>
+
+                    <button onclick="showPage('books', document.querySelectorAll('.navigation li')[1])">
+                        Explore Books →
+                    </button>
+
+                </div>
+
+                <div class="hero-decoration">
+
+                    <div class="hero-circle circle-one"></div>
+                    <div class="hero-circle circle-two"></div>
+
+                    <div class="hero-book">📚</div>
+
+                    <span class="hero-caption">KNOWLEDGE HUB</span>
+
+                </div>
+
+            </div>
+
+
+            <div class="section-heading">
+
+                <div>
+                    <span class="section-label">OVERVIEW</span>
+                    <h2>Library Statistics</h2>
+                </div>
+
+                <span class="live-indicator">
+                    <span class="status-dot"></span>
+                    Live Overview
+                </span>
+
+            </div>
+
+
+            <div class="cards">
+
+                <div class="card stat-card purple-card">
+                    <div class="stat-top">
+                        <span class="stat-icon">▤</span>
+                        <span class="stat-category">COLLECTION</span>
+                    </div>
+                    <h3>Total Books</h3>
+                    <h2 id="totalBooks">0</h2>
+                    <p>Total physical copies</p>
+                </div>
+
+                <div class="card stat-card blue-card">
+                    <div class="stat-top">
+                        <span class="stat-icon">♙</span>
+                        <span class="stat-category">COMMUNITY</span>
+                    </div>
+                    <h3>Total Students</h3>
+                    <h2 id="totalMembers">0</h2>
+                    <p>Registered students</p>
+                </div>
+
+                <div class="card stat-card cyan-card">
+                    <div class="stat-top">
+                        <span class="stat-icon">↗</span>
+                        <span class="stat-category">ACTIVITY</span>
+                    </div>
+                    <h3>Books Issued</h3>
+                    <h2 id="totalIssued">0</h2>
+                    <p>Currently borrowed</p>
+                </div>
+
+                <div class="card stat-card green-card">
+                    <div class="stat-top">
+                        <span class="stat-icon">✓</span>
+                        <span class="stat-category">AVAILABILITY</span>
+                    </div>
+                    <h3>Books Available</h3>
+                    <h2 id="availableBooks">0</h2>
+                    <p>Ready to be issued</p>
+                </div>
+
+            </div>
+
+
+            <div class="section-heading">
+
+                <div>
+                    <span class="section-label">SHORTCUTS</span>
+                    <h2>Quick Actions</h2>
+                </div>
+
+            </div>
+
+
+            <div class="quick-actions">
+
+                <div class="action-card"
+                    onclick="showPage('books', document.querySelectorAll('.navigation li')[1])">
+                    <div class="action-icon purple-action">＋</div>
+                    <div>
+                        <h3>Manage Books</h3>
+                        <p>Add and organize books</p>
+                    </div>
+                    <span class="action-arrow">→</span>
+                </div>
+
+                <div class="action-card"
+                    onclick="showPage('members', document.querySelectorAll('.navigation li')[2])">
+                    <div class="action-icon blue-action">♙</div>
+                    <div>
+                        <h3>Manage Students</h3>
+                        <p>Register students with URN</p>
+                    </div>
+                    <span class="action-arrow">→</span>
+                </div>
+
+                <div class="action-card"
+                    onclick="showPage('issue', document.querySelectorAll('.navigation li')[3])">
+                    <div class="action-icon cyan-action">↗</div>
+                    <div>
+                        <h3>Issue Books</h3>
+                        <p>Issue books using URN</p>
+                    </div>
+                    <span class="action-arrow">→</span>
+                </div>
+
+                <div class="action-card"
+                    onclick="showPage('history', document.querySelectorAll('.navigation li')[5])">
+                    <div class="action-icon green-action">◷</div>
+                    <div>
+                        <h3>View History</h3>
+                        <p>Track library transactions</p>
+                    </div>
+                    <span class="action-arrow">→</span>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- BOOKS MANAGEMENT -->
+
+        <section id="books" class="page hidden">
+
+            <div class="books-header">
+
+                <div>
+                    <span class="section-label">LIBRARY COLLECTION / 01</span>
+                    <h2>Books Management</h2>
+                    <p>
+                        Manage, organize and explore your entire
+                        library collection from one place.
+                    </p>
+                </div>
+
+                <div class="books-header-icon">📚</div>
+
+            </div>
+
+
+            <div class="content-box books-form-box">
+
+                <div class="books-form-heading">
+
+                    <div>
+                        <span class="section-label">NEW ENTRY</span>
+                        <h2>Add a New Book</h2>
+                        <p>
+                            Enter book information and choose the number
+                            of physical copies to add.
+                        </p>
+                    </div>
+
+                    <span class="form-icon">＋</span>
+
+                </div>
+
+
+                <div class="form books-form">
+
+                    <div class="input-group">
+                        <label for="bookTitle">BOOK TITLE</label>
+                        <input type="text" id="bookTitle" placeholder="Enter book title">
+                    </div>
+
+                    <div class="input-group">
+                        <label for="bookAuthor">AUTHOR NAME</label>
+                        <input type="text" id="bookAuthor" placeholder="Enter author name">
+                    </div>
+
+                    <div class="input-group">
+                        <label for="bookISBN">ISBN NUMBER</label>
+                        <input type="text" id="bookISBN" placeholder="Enter ISBN">
+                    </div>
+
+                    <div class="input-group">
+
+                        <label>NUMBER OF COPIES</label>
+
+                        <div class="quantity-control">
+
+                            <button type="button" class="quantity-btn"
+                                onclick="changeQuantity(-1)">−</button>
+
+                            <input type="number" id="bookQuantity"
+                                value="1" min="1" max="1000">
+
+                            <button type="button" class="quantity-btn"
+                                onclick="changeQuantity(1)">+</button>
+
+                        </div>
+
+                    </div>
+
+                    <button onclick="addBook()">＋ Add Book Copies</button>
+
+                </div>
+
+            </div>
+
+
+            <div class="content-box books-table-box">
+
+                <div class="books-table-heading">
+
+                    <div>
+                        <span class="section-label">YOUR COLLECTION</span>
+                        <h2>All Books</h2>
+                        <p>
+                            View total, available and issued copies
+                            of every registered book.
+                        </p>
+                    </div>
+
+                    <div class="books-search">
+                        <span>⌕</span>
+                        <input type="text" id="searchBook"
+                            placeholder="Search books..." oninput="displayBooks()">
+                    </div>
+
+                </div>
+
+
+                <div class="table-wrapper">
+
+                    <table class="books-table">
+
+                        <thead>
+                            <tr>
+                                <th>BOOK ID</th>
+                                <th>BOOK TITLE</th>
+                                <th>AUTHOR</th>
+                                <th>ISBN</th>
+                                <th>TOTAL COPIES</th>
+                                <th>AVAILABLE</th>
+                                <th>ISSUED</th>
+                                <th>ACTION</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="bookList"></tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- STUDENT MANAGEMENT -->
+
+        <section id="members" class="page hidden">
+
+            <div class="books-header">
+
+                <div>
+                    <span class="hero-tag">LUMINA STUDENT PORTAL</span>
+                    <h2>Student Management</h2>
+                    <p>
+                        Register students using their permanent
+                        University Registration Number.
+                    </p>
+                </div>
+
+                <div class="books-header-icon">🎓</div>
+
+            </div>
+
+
+            <div class="content-box books-form-box">
+
+                <div class="books-form-heading">
+
+                    <div>
+                        <span class="section-label">NEW STUDENT REGISTRATION</span>
+                        <h2>Register a Student</h2>
+                        <p>
+                            Enter the student's personal details
+                            and unique URN number.
+                        </p>
+                    </div>
+
+                    <div class="form-icon">＋</div>
+
+                </div>
+
+
+                <div class="books-form">
+
+                    <div class="input-group">
+                        <label for="memberName">STUDENT NAME</label>
+                        <input type="text" id="memberName"
+                            placeholder="Enter full student name">
+                    </div>
+
+                    <div class="input-group">
+                        <label for="memberURN">URN NUMBER</label>
+                        <input type="text" id="memberURN"
+                            placeholder="Enter permanent URN">
+                    </div>
+
+                    <div class="input-group">
+                        <label for="memberPhone">MOBILE NUMBER</label>
+                        <input type="tel" id="memberPhone"
+                            placeholder="Enter mobile number">
+                    </div>
+
+                    <button onclick="addMember()">＋ Register Student</button>
+
+                </div>
+
+            </div>
+
+
+            <!-- STUDENT SEARCH -->
+
+            <div class="content-box books-form-box">
+
+                <div class="books-form-heading">
+
+                    <div>
+                        <span class="section-label">STUDENT LOOKUP</span>
+                        <h2>Search Student by URN</h2>
+                        <p>
+                            Search a registered student and view
+                            their current issued books.
+                        </p>
+                    </div>
+
+                    <div class="form-icon">⌕</div>
+
+                </div>
+
+
+                <div class="books-form">
+
+                    <div class="input-group">
+                        <label for="studentSearchURN">ENTER STUDENT URN</label>
+                        <input type="text" id="studentSearchURN"
+                            placeholder="Enter URN number">
+                    </div>
+
+                    <button onclick="searchStudentByURN()">⌕ Search Student</button>
+
+                </div>
+
+
+                <div id="studentSearchResult" style="display:none; margin-top:25px;">
+
+                    <div class="section-heading">
+                        <div>
+                            <span class="section-label">STUDENT PROFILE</span>
+                            <h2 id="studentProfileName">Student Name</h2>
+                        </div>
+                    </div>
+
+                    <div class="cards">
+
+                        <div class="card stat-card purple-card">
+                            <h3>URN Number</h3>
+                            <h2 id="studentProfileURN">—</h2>
+                        </div>
+
+                        <div class="card stat-card blue-card">
+                            <h3>Mobile Number</h3>
+                            <h2 id="studentProfilePhone">—</h2>
+                        </div>
+
+                        <div class="card stat-card cyan-card">
+                            <h3>Currently Issued</h3>
+                            <h2 id="studentIssuedCount">0</h2>
+                        </div>
+
+                    </div>
+
+
+                    <div class="content-box">
+
+                        <span class="section-label">ACTIVE BORROWINGS</span>
+                        <h2>Currently Issued Books</h2>
+
+                        <div class="table-wrapper">
+
+                            <table class="books-table">
+
+                                <thead>
+                                    <tr>
+                                        <th>BOOK ID</th>
+                                        <th>COPY ID</th>
+                                        <th>BOOK TITLE</th>
+                                        <th>AUTHOR</th>
+                                        <th>ISSUE DATE</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="studentIssuedBooks"></tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="content-box">
+
+                        <span class="section-label">STUDENT TRANSACTIONS</span>
+                        <h2>Student Issue History</h2>
+
+                        <div class="table-wrapper">
+
+                            <table class="books-table">
+
+                                <thead>
+                                    <tr>
+                                        <th>BOOK TITLE</th>
+                                        <th>COPY ID</th>
+                                        <th>ISSUE DATE</th>
+                                        <th>RETURN DATE</th>
+                                        <th>STATUS</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="studentHistoryList"></tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- ALL STUDENTS -->
+
+            <div class="content-box books-table-box">
+
+                <div class="books-table-heading">
+
+                    <div>
+                        <span class="section-label">LIBRARY COMMUNITY</span>
+                        <h2>Registered Students</h2>
+                        <p>View all registered students and their URN details.</p>
+                    </div>
+
+                    <div class="books-search">
+                        <span>⌕</span>
+                        <input type="text" id="searchMember"
+                            placeholder="Search name, URN or phone..."
+                            oninput="searchMembers()">
+                    </div>
+
+                </div>
+
+
+                <div class="table-wrapper">
+
+                    <table class="books-table">
+
+                        <thead>
+                            <tr>
+                                <th>MEMBER ID</th>
+                                <th>STUDENT NAME</th>
+                                <th>URN NUMBER</th>
+                                <th>PHONE NUMBER</th>
+                                <th>ISSUED BOOKS</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="memberList"></tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ISSUE BOOKS - UPDATED -->
+
+        <section id="issue" class="page hidden">
+
+            <div class="books-header">
+
+                <div>
+                    <span class="section-label">LIBRARY TRANSACTIONS / 02</span>
+                    <h2>Issue Books</h2>
+                    <p>
+                        Search students using URN and select books
+                        directly from the library collection.
+                    </p>
+                </div>
+
+                <div class="books-header-icon">📖</div>
+
+            </div>
+
+
+            <!-- STUDENT LOOKUP -->
+
+            <div class="content-box books-form-box">
+
+                <div class="books-form-heading">
+
+                    <div>
+                        <span class="section-label">STEP 01 / STUDENT IDENTIFICATION</span>
+                        <h2>Find Student</h2>
+                        <p>
+                            Enter the permanent URN printed on the
+                            student's college identity card.
+                        </p>
+                    </div>
+
+                    <div class="form-icon">♙</div>
+
+                </div>
+
+
+                <div class="books-form">
+
+                    <div class="input-group">
+                        <label for="issueURN">STUDENT URN NUMBER</label>
+
+                        <input type="text" id="issueURN"
+                            placeholder="Enter student's URN"
+                            autocomplete="off">
+                    </div>
+
+                    <button type="button" onclick="searchStudentForIssue()">
+                        ⌕ Find Student
+                    </button>
+
+                </div>
+
+
+                <div id="issueStudentResult"
+                    style="display:none; margin-top:25px;">
+
+                    <div class="card stat-card blue-card">
+
+                        <div class="stat-top">
+                            <span class="stat-icon">♙</span>
+                            <span class="stat-category">VERIFIED STUDENT</span>
+                        </div>
+
+                        <h3 id="issueStudentName">Student Name</h3>
+
+                        <p>
+                            URN:
+                            <strong id="issueStudentURN">—</strong>
+                        </p>
+
+                        <p>
+                            Mobile:
+                            <strong id="issueStudentPhone">—</strong>
+                        </p>
+
+                        <p>
+                            Currently Issued:
+                            <strong id="issueStudentCount">0</strong>
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- BOOK SEARCH -->
+
+            <div class="content-box books-form-box">
+
+                <div class="books-form-heading">
+
+                    <div>
+                        <span class="section-label">STEP 02 / BOOK SELECTION</span>
+                        <h2>Find a Book</h2>
+                        <p>
+                            Search by book title, author name or ISBN.
+                            Select an available book to continue.
+                        </p>
+                    </div>
+
+                    <div class="form-icon">⌕</div>
+
+                </div>
+
+
+                <div class="books-form">
+
+                    <div class="input-group">
+
+                        <label for="issueBookSearch">SEARCH BOOK</label>
+
+                        <input type="text"
+                            id="issueBookSearch"
+                            placeholder="Search title, author or ISBN..."
+                            oninput="searchIssueBooks()"
+                            autocomplete="off">
+
+                    </div>
+
+                </div>
+
+
+                <div class="table-wrapper" style="margin-top:20px;">
+
+                    <table class="books-table">
+
+                        <thead>
+                            <tr>
+                                <th>BOOK TITLE</th>
+                                <th>AUTHOR</th>
+                                <th>ISBN</th>
+                                <th>TOTAL COPIES</th>
+                                <th>AVAILABLE</th>
+                                <th>ACTION</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="issueBookResults">
+
+                            <tr>
+                                <td colspan="6">
+                                    Search for a book to see available books.
+                                </td>
+                            </tr>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+
+            <!-- SELECTED BOOK -->
+
+            <div class="content-box books-form-box">
+
+                <div class="books-form-heading">
+
+                    <div>
+                        <span class="section-label">STEP 03 / CONFIRMATION</span>
+                        <h2>Selected Book</h2>
+                        <p>
+                            Verify the selected student and book
+                            before completing the transaction.
+                        </p>
+                    </div>
+
+                    <div class="form-icon">✓</div>
+
+                </div>
+
+
+                <div id="selectedIssueBook"
+                    class="card stat-card purple-card"
+                    style="display:none;">
+
+                    <h3 id="selectedIssueBookTitle">Book Title</h3>
+
+                    <p>
+                        Author:
+                        <strong id="selectedIssueBookAuthor">—</strong>
+                    </p>
+
+                    <p>
+                        ISBN:
+                        <strong id="selectedIssueBookISBN">—</strong>
+                    </p>
+
+                    <p>
+                        Available Copies:
+                        <strong id="selectedIssueBookAvailable">0</strong>
+                    </p>
+
+                </div>
+
+
+                <p id="issueSelectionMessage">
+                    First find a student and then select a book.
+                </p>
+
+
+                <button type="button"
+                    id="confirmIssueBtn"
+                    onclick="issueBook()"
+                    disabled>
+                    ↗ Confirm & Issue Book
+                </button>
+
+            </div>
+
+
+            <!-- ISSUE INFORMATION -->
+
+            <div class="content-box">
+
+                <span class="section-label">IMPORTANT INFORMATION</span>
+
+                <h2>How Book Issuing Works</h2>
+
+                <p>
+                    1. Find the student using their permanent URN number.
+                </p>
+
+                <p>
+                    2. Search the book by title, author or ISBN.
+                </p>
+
+                <p>
+                    3. Select an available book and confirm the transaction.
+                </p>
+
+                <p>
+                    <strong>Note:</strong>
+                    LUMINA automatically assigns an available physical
+                    copy and generates the issue record.
+                </p>
+
+            </div>
+
+        </section>
+
+
+        <!-- RETURN BOOKS -->
+
+        <section id="return" class="page hidden">
+
+            <div class="books-header">
+
+                <div>
+                    <span class="section-label">LIBRARY TRANSACTIONS / 03</span>
+                    <h2>Return Books</h2>
+                    <p>
+                        Search students using URN and return
+                        their currently issued books.
+                    </p>
+                </div>
+
+                <div class="books-header-icon">📚</div>
+
+            </div>
+
+
+            <div class="content-box books-form-box">
+
+                <div class="books-form-heading">
+
+                    <div>
+                        <span class="section-label">RETURN TRANSACTION</span>
+                        <h2>Return a Book</h2>
+                        <p>
+                            Enter the student's URN to view
+                            their active book issues.
+                        </p>
+                    </div>
+
+                    <div class="form-icon">↙</div>
+
+                </div>
+
+
+                <div class="books-form">
+
+                    <div class="input-group">
+
+                        <label for="returnURN">STUDENT URN</label>
+
+                        <input type="text" id="returnURN"
+                            placeholder="Enter student's URN">
+
+                    </div>
+
+
+                    <button onclick="searchStudentForReturn()">⌕ Find Student</button>
+
+                </div>
+
+
+                <div id="returnStudentResult" style="display:none; margin-top:25px;">
+
+                    <div class="content-box">
+
+                        <span class="section-label">STUDENT DETAILS</span>
+
+                        <h2 id="returnStudentName">Student Name</h2>
+
+                        <p>
+                            URN:
+                            <strong id="returnStudentURN">—</strong>
+                        </p>
+
+                        <p>
+                            Currently Issued:
+                            <strong id="returnStudentCount">0</strong>
+                        </p>
+
+                    </div>
+
+
+                    <div class="content-box">
+
+                        <span class="section-label">ACTIVE BORROWINGS</span>
+                        <h2>Select a Book to Return</h2>
+
+                        <div class="table-wrapper">
+
+                            <table class="books-table">
+
+                                <thead>
+                                    <tr>
+                                        <th>BOOK TITLE</th>
+                                        <th>AUTHOR</th>
+                                        <th>COPY ID</th>
+                                        <th>ISSUE DATE</th>
+                                        <th>ACTION</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody id="returnIssuedBooks"></tbody>
+
+                            </table>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="content-box">
+
+                <span class="section-label">RETURN INFORMATION</span>
+                <h2>Keep Records Updated</h2>
+
+                <p>
+                    Once a return is successful, the returned physical
+                    copy becomes available for other students.
+                </p>
+
+                <p>
+                    <strong>Note:</strong>
+                    Only books currently issued to the selected student
+                    can be returned through this section.
+                </p>
+
+            </div>
+
+        </section>
+
+
+        <!-- ISSUE HISTORY -->
+
+        <section id="history" class="page hidden">
+
+            <div class="cards">
+
+                <div class="card stat-card purple-card">
+                    <h3>Total Transactions</h3>
+                    <h2 id="historyTotal">0</h2>
+                </div>
+
+                <div class="card stat-card cyan-card">
+                    <h3>Currently Issued</h3>
+                    <h2 id="historyIssued">0</h2>
+                </div>
+
+                <div class="card stat-card green-card">
+                    <h3>Books Returned</h3>
+                    <h2 id="historyReturned">0</h2>
+                </div>
+
+            </div>
+
+
+            <div class="content-box">
+
+                <span class="section-label">RECORDS</span>
+                <h2>Issue History</h2>
+                <p>Track all book issue and return transactions.</p>
+
+                <br>
+
+                <input type="text" id="searchHistory"
+                    placeholder="Search by book, member or URN..."
+                    oninput="displayIssueHistory()">
+
+                <div class="table-wrapper">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Copy ID</th>
+                                <th>Book</th>
+                                <th>Author</th>
+                                <th>Student</th>
+                                <th>URN</th>
+                                <th>Phone</th>
+                                <th>Issue Date</th>
+                                <th>Return Date</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="historyList">
+
+                            <tr>
+                                <td colspan="10">Loading history...</td>
+                            </tr>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- FOOTER -->
+
+        <footer class="main-footer">
+
+            <span>Developed by Omkar Jadhav & Aditya Gaikwad</span>
+            <span>© 2026 LUMINA</span>
+
+        </footer>
+
+    </main>
+
+
+    <script src="script.js"></script>
+
+</body>
+
+</html>
+```

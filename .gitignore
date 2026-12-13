@@ -1,0 +1,6 @@
+node_modules/
+.env
+library.db
+library_backup.db
+*.log
+.DS_Store

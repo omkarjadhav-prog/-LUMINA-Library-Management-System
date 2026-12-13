@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUMINA | Admin Access</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 25px;
+    font-family: 'Inter', sans-serif;
+    color: white;
+    background: #080b18;
+    overflow-x: hidden;
+}
+
+body::before {
+    content: "";
+    position: fixed;
+    width: 500px;
+    height: 500px;
+    background: #713cff;
+    filter: blur(160px);
+    opacity: .25;
+    top: -200px;
+    left: -100px;
+}
+
+body::after {
+    content: "";
+    position: fixed;
+    width: 450px;
+    height: 450px;
+    background: #00c6ff;
+    filter: blur(170px);
+    opacity: .15;
+    bottom: -200px;
+    right: -100px;
+}
+
+.container {
+    width: 100%;
+    max-width: 1050px;
+    min-height: 620px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    position: relative;
+    z-index: 1;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 28px;
+    background: rgba(17,22,43,.78);
+    backdrop-filter: blur(30px);
+    box-shadow: 0 30px 100px rgba(0,0,0,.45);
+}
+
+/* LEFT PANEL */
+
+.visual-panel {
+    padding: 55px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+    background:
+        linear-gradient(145deg, rgba(112,66,220,.55), rgba(28,67,137,.3)),
+        #15152e;
+    border-right: 1px solid rgba(255,255,255,.08);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+.brand-icon {
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    border-radius: 15px;
+    background: linear-gradient(135deg,#9566ff,#397bff);
+    font-size: 27px;
+    box-shadow: 0 8px 25px rgba(130,80,255,.4);
+}
+
+.brand h2 {
+    font-size: 24px;
+    font-weight: 900;
+    letter-spacing: 3px;
+}
+
+.brand small {
+    display: block;
+    margin-top: 4px;
+    color: #c3c6e3;
+    font-size: 9px;
+    letter-spacing: 2px;
+}
+
+.visual-content {
+    position: relative;
+    z-index: 2;
+}
+
+.visual-content .tag {
+    display: inline-block;
+    padding: 9px 14px;
+    border-radius: 30px;
+    background: rgba(255,255,255,.1);
+    border: 1px solid rgba(255,255,255,.15);
+    color: #d5caff;
+    font-size: 10px;
+    letter-spacing: 2px;
+    font-weight: 700;
+}
+
+.visual-content h1 {
+    margin: 25px 0 18px;
+    font-size: clamp(34px,4vw,48px);
+    line-height: 1.15;
+    letter-spacing: -2px;
+}
+
+.visual-content h1 span {
+    color: #bba5ff;
+}
+
+.visual-content p {
+    max-width: 350px;
+    color: #c3c8e3;
+    font-size: 13px;
+    line-height: 1.9;
+}
+
+.book-art {
+    position: absolute;
+    right: 30px;
+    bottom: 105px;
+    font-size: 105px;
+    opacity: .16;
+    transform: rotate(-12deg);
+    filter: drop-shadow(0 10px 25px #000);
+}
+
+.visual-footer {
+    color: #a9b0d0;
+    font-size: 10px;
+    letter-spacing: .5px;
+}
+
+/* RIGHT PANEL */
+
+.form-panel {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 55px;
+}
+
+.form-content {
+    width: 100%;
+    max-width: 370px;
+}
+
+.form-label {
+    color: #a88aff;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 2px;
+}
+
+.form-content h2 {
+    font-size: 30px;
+    margin: 14px 0 10px;
+    letter-spacing: -1px;
+}
+
+.subtitle {
+    color: #929bb8;
+    font-size: 12px;
+    line-height: 1.7;
+    margin-bottom: 35px;
+}
+
+/* INPUTS */
+
+.input-group {
+    margin-bottom: 20px;
+}
+
+.input-group label {
+    display: block;
+    margin-bottom: 10px;
+    color: #c8cee3;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.input-group input {
+    width: 100%;
+    padding: 15px 16px;
+    border-radius: 11px;
+    border: 1px solid rgba(255,255,255,.12);
+    outline: none;
+    background: rgba(255,255,255,.045);
+    color: white;
+    font-family: inherit;
+    font-size: 12px;
+    transition: .3s;
+}
+
+.input-group input:focus {
+    border-color: #9566ff;
+    background: rgba(134,87,255,.08);
+    box-shadow: 0 0 18px rgba(134,87,255,.15);
+}
+
+.input-group input::placeholder {
+    color: #68728f;
+}
+
+.password-wrap {
+    position: relative;
+}
+
+.password-wrap input {
+    padding-right: 65px;
+}
+
+.toggle-btn {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    box-shadow: none;
+    color: #a99acb;
+    font-size: 10px;
+    padding: 7px;
+    cursor: pointer;
+}
+
+.toggle-btn:hover {
+    transform: translateY(-50%);
+    box-shadow: none;
+    background: none;
+    color: white;
+}
+
+/* MAIN BUTTON */
+
+.submit-btn {
+    width: 100%;
+    padding: 15px;
+    margin-top: 10px;
+    border: none;
+    border-radius: 11px;
+    background: linear-gradient(110deg,#8957ff,#397bff);
+    color: white;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .5px;
+    cursor: pointer;
+    box-shadow: 0 8px 25px rgba(113,60,255,.25);
+    transition: .3s;
+}
+
+.submit-btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 30px rgba(113,60,255,.4);
+}
+
+.submit-btn:disabled {
+    opacity: .6;
+    cursor: wait;
+    transform: none;
+}
+
+.switch-text {
+    margin-top: 25px;
+    text-align: center;
+    color: #8993b0;
+    font-size: 11px;
+}
+
+.switch-text span {
+    color: #b99aff;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.switch-text span:hover {
+    color: white;
+}
+
+#message {
+    display: none;
+    padding: 12px;
+    margin-top: 18px;
+    border-radius: 9px;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+#message.error {
+    display: block;
+    color: #ff9aaa;
+    background: rgba(255,80,110,.1);
+    border: 1px solid rgba(255,80,110,.2);
+}
+
+#message.success {
+    display: block;
+    color: #65e8b5;
+    background: rgba(57,219,160,.1);
+    border: 1px solid rgba(57,219,160,.2);
+}
+
+.security-note {
+    display: flex;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 30px;
+    color: #626d89;
+    font-size: 10px;
+}
+
+/* RESPONSIVE */
+
+@media(max-width: 750px) {
+    .container {
+        grid-template-columns: 1fr;
+        max-width: 480px;
+    }
+
+    .visual-panel {
+        min-height: 240px;
+        padding: 30px;
+    }
+
+    .visual-content h1 {
+        font-size: 30px;
+        margin: 18px 0 10px;
+    }
+
+    .visual-content p {
+        font-size: 11px;
+    }
+
+    .book-art {
+        font-size: 65px;
+        right: 25px;
+        bottom: 25px;
+    }
+
+    .visual-footer {
+        display: none;
+    }
+
+    .form-panel {
+        padding: 35px 28px;
+    }
+
+    .form-content h2 {
+        font-size: 26px;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- LEFT SIDE -->
+    <div class="visual-panel">
+
+        <div class="brand">
+            <div class="brand-icon">L</div>
+            <div>
+                <h2>LUMINA</h2>
+                <small>SMART LIBRARY SYSTEM</small>
+            </div>
+        </div>
+
+        <div class="visual-content">
+            <span class="tag">✦ NEXT GENERATION LIBRARY</span>
+
+            <h1>Manage Your<br><span>Library Smarter.</span></h1>
+
+            <p>
+                A modern digital library management experience.
+                Organize books, manage members and track every issue
+                with one intelligent platform.
+            </p>
+        </div>
+
+        <div class="book-art">📚</div>
+
+        <div class="visual-footer">
+            © 2026 LUMINA · SMART LIBRARY MANAGEMENT
+        </div>
+
+    </div>
+
+
+    <!-- RIGHT SIDE -->
+    <div class="form-panel">
+
+        <div class="form-content">
+
+            <!-- LOGIN FORM -->
+            <form id="loginForm">
+
+                <span class="form-label">ADMINISTRATOR ACCESS</span>
+
+                <h2>Welcome Back 👋</h2>
+
+                <p class="subtitle">
+                    Sign in to continue to your LUMINA dashboard.
+                </p>
+
+                <div class="input-group">
+                    <label>Email Address</label>
+                    <input
+                        type="email"
+                        id="loginEmail"
+                        placeholder="Enter your email"
+                        required
+                    >
+                </div>
+
+                <div class="input-group">
+                    <label>Password</label>
+
+                    <div class="password-wrap">
+                        <input
+                            type="password"
+                            id="loginPassword"
+                            placeholder="Enter your password"
+                            required
+                        >
+
+                        <button
+                            type="button"
+                            class="toggle-btn"
+                            onclick="togglePassword('loginPassword', this)"
+                        >SHOW</button>
+                    </div>
+                </div>
+
+                <button type="submit" class="submit-btn" id="loginButton">
+                    SIGN IN TO LUMINA →
+                </button>
+
+                <p class="switch-text">
+                    New administrator?
+                    <span onclick="showRegister()">Create Account</span>
+                </p>
+
+            </form>
+
+
+            <!-- REGISTER FORM -->
+            <form id="registerForm" style="display:none;">
+
+                <span class="form-label">FIRST TIME SETUP</span>
+
+                <h2>Create Admin Account</h2>
+
+                <p class="subtitle">
+                    Register the administrator account for your library.
+                </p>
+
+                <div class="input-group">
+                    <label>Full Name</label>
+                    <input
+                        type="text"
+                        id="adminName"
+                        placeholder="Enter your full name"
+                        required
+                    >
+                </div>
+
+                <div class="input-group">
+                    <label>Email Address</label>
+                    <input
+                        type="email"
+                        id="adminEmail"
+                        placeholder="Enter your email"
+                        required
+                    >
+                </div>
+
+                <div class="input-group">
+                    <label>Create Password</label>
+
+                    <div class="password-wrap">
+                        <input
+                            type="password"
+                            id="adminPassword"
+                            placeholder="Minimum 8 characters"
+                            minlength="8"
+                            required
+                        >
+
+                        <button
+                            type="button"
+                            class="toggle-btn"
+                            onclick="togglePassword('adminPassword', this)"
+                        >SHOW</button>
+                    </div>
+                </div>
+
+                <button type="submit" class="submit-btn" id="registerButton">
+                    CREATE ADMIN ACCOUNT →
+                </button>
+
+                <p class="switch-text">
+                    Already registered?
+                    <span onclick="showLogin()">Back to Login</span>
+                </p>
+
+            </form>
+
+            <div id="message"></div>
+
+            <div class="security-note">
+                🔒 Secure administrator authentication
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<script>
+
+// SWITCH FORMS
+
+function showRegister() {
+    document.getElementById("loginForm").style.display = "none";
+    document.getElementById("registerForm").style.display = "block";
+    clearMessage();
+}
+
+function showLogin() {
+    document.getElementById("registerForm").style.display = "none";
+    document.getElementById("loginForm").style.display = "block";
+    clearMessage();
+}
+
+
+// PASSWORD VISIBILITY
+
+function togglePassword(id, button) {
+    const input = document.getElementById(id);
+
+    if (input.type === "password") {
+        input.type = "text";
+        button.textContent = "HIDE";
+    } else {
+        input.type = "password";
+        button.textContent = "SHOW";
+    }
+}
+
+
+// MESSAGE
+
+function showMessage(message, type) {
+    const box = document.getElementById("message");
+
+    box.textContent = message;
+    box.className = type;
+}
+
+function clearMessage() {
+    const box = document.getElementById("message");
+
+    box.textContent = "";
+    box.className = "";
+}
+
+
+// LOGIN
+
+document.getElementById("loginForm").addEventListener("submit", async function(e) {
+
+    e.preventDefault();
+
+    const button = document.getElementById("loginButton");
+
+    button.disabled = true;
+    button.textContent = "SIGNING IN...";
+
+    try {
+
+        const response = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                email: document.getElementById("loginEmail").value,
+                password: document.getElementById("loginPassword").value
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || data.error || "Invalid email or password.");
+        }
+
+        showMessage("Login successful! Redirecting...", "success");
+
+        setTimeout(() => {
+            window.location.href = "/";
+        }, 700);
+
+    } catch(error) {
+
+        showMessage(error.message || "Unable to login. Please try again.", "error");
+
+    } finally {
+
+        button.disabled = false;
+        button.textContent = "SIGN IN TO LUMINA →";
+
+    }
+
+});
+
+
+// ADMIN REGISTRATION
+
+document.getElementById("registerForm").addEventListener("submit", async function(e) {
+
+    e.preventDefault();
+
+    const button = document.getElementById("registerButton");
+
+    button.disabled = true;
+    button.textContent = "CREATING ACCOUNT...";
+
+    try {
+
+        const response = await fetch("/api/auth/register", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                name: document.getElementById("adminName").value,
+                email: document.getElementById("adminEmail").value,
+                password: document.getElementById("adminPassword").value
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || data.error || "Registration failed.");
+        }
+
+        showMessage("Admin account created successfully! Please login.", "success");
+
+        document.getElementById("registerForm").reset();
+
+        setTimeout(() => {
+            showLogin();
+        }, 1500);
+
+    } catch(error) {
+
+        showMessage(error.message || "Unable to register. Please try again.", "error");
+
+    } finally {
+
+        button.disabled = false;
+        button.textContent = "CREATE ADMIN ACCOUNT →";
+
+    }
+
+});
+
+</script>
+
+</body>
+</html>
