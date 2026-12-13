@@ -1,7 +1,7 @@
 // ==========================================
 // LUMINA - SMART LIBRARY SYSTEM
-// Secure Multi-Copy + URN Backend
-// Render Deployment Ready
+// PostgreSQL Backend
+// Secure Multi-Copy + URN System
 // ==========================================
 
 const express = require("express");
@@ -9,7 +9,6 @@ const path = require("path");
 const cookieParser = require("cookie-parser");
 const jwt = require("jsonwebtoken");
 
-// LOAD ENVIRONMENT VARIABLES
 require("dotenv").config({
     path: path.join(__dirname, "../.env")
 });
@@ -19,9 +18,7 @@ const authRoutes = require("./auth");
 
 const app = express();
 
-// RENDER DYNAMIC PORT SUPPORT
 const PORT = process.env.PORT || 3000;
-
 const FRONTEND_PATH = path.join(__dirname, "../Frontend");
 
 // ==========================================
@@ -31,21 +28,15 @@ const FRONTEND_PATH = path.join(__dirname, "../Frontend");
 app.use(express.json());
 app.use(cookieParser());
 
-// ==========================================
-// AUTHENTICATION ROUTES
-// ==========================================
-
 app.use("/api/auth", authRoutes);
 
 // ==========================================
-// VERIFY ADMIN SESSION
+// AUTHENTICATION
 // ==========================================
 
-function getAuthenticatedAdmin(req) {
-
+async function getAuthenticatedAdmin(req) {
     try {
-
-        const token = req.cookies.lumina_token;
+        const token = req.cookies.token;
 
         if (!token) return null;
 
@@ -54,25 +45,22 @@ function getAuthenticatedAdmin(req) {
             process.env.JWT_SECRET
         );
 
-        return db.prepare(
-            "SELECT id, name, email FROM admins WHERE id = ?"
-        ).get(decoded.id) || null;
+        const result = await db.query(
+            "SELECT id, name, email FROM admins WHERE id = $1",
+            [decoded.id]
+        );
 
-    } catch (error) {
+        return result.rows[0] || null;
 
+    } catch {
         return null;
-
     }
-
 }
 
-// ==========================================
-// PROTECT FRONTEND
-// ==========================================
+async function authenticateAdminPage(req, res, next) {
+    await db.ready;
 
-function authenticateAdminPage(req, res, next) {
-
-    const admin = getAuthenticatedAdmin(req);
+    const admin = await getAuthenticatedAdmin(req);
 
     if (!admin) {
         return res.redirect("/login.html");
@@ -80,8 +68,26 @@ function authenticateAdminPage(req, res, next) {
 
     req.admin = admin;
     next();
-
 }
+
+async function authenticateAdmin(req, res, next) {
+    await db.ready;
+
+    const admin = await getAuthenticatedAdmin(req);
+
+    if (!admin) {
+        return res.status(401).json({
+            message: "Please login first"
+        });
+    }
+
+    req.admin = admin;
+    next();
+}
+
+// ==========================================
+// FRONTEND
+// ==========================================
 
 app.get("/", authenticateAdminPage, (req, res) => {
     res.sendFile(path.join(FRONTEND_PATH, "index.html"));
@@ -93,54 +99,53 @@ app.get("/index.html", authenticateAdminPage, (req, res) => {
 
 app.use(express.static(FRONTEND_PATH));
 
-// ==========================================
-// ADMIN API AUTHENTICATION
-// ==========================================
-
-function authenticateAdmin(req, res, next) {
-
-    const admin = getAuthenticatedAdmin(req);
-
-    if (!admin) {
-        return res.status(401).json({
-            message: "Please login first"
-        });
-    }
-
-    req.admin = admin;
-    next();
-
-}
-
 app.use("/api", authenticateAdmin);
 
 // ==========================================
 // BOOKS - GET ALL
 // ==========================================
 
-app.get("/api/books", (req, res) => {
+app.get("/api/books", async (req, res) => {
+    try {
+        const result = await db.query(`
+            SELECT
+                books.id,
+                books.title,
+                books.author,
+                books.isbn,
+                books.total_copies AS "totalCopies",
+                COUNT(*) FILTER (
+                    WHERE book_copies.status = 'Available'
+                )::INTEGER AS "availableCopies",
+                COUNT(*) FILTER (
+                    WHERE book_copies.status = 'Issued'
+                )::INTEGER AS "issuedCopies",
+                CASE
+                    WHEN COUNT(*) FILTER (
+                        WHERE book_copies.status = 'Available'
+                    ) > 0 THEN 1
+                    ELSE 0
+                END AS available
+            FROM books
+            LEFT JOIN book_copies
+                ON books.id = book_copies.book_id
+            GROUP BY books.id
+            ORDER BY books.id DESC
+        `);
 
-    const books = db.prepare(
-        "SELECT books.id, books.title, books.author, books.isbn, " +
-        "books.total_copies AS totalCopies, " +
-        "COUNT(CASE WHEN book_copies.status = 'Available' THEN 1 END) AS availableCopies, " +
-        "COUNT(CASE WHEN book_copies.status = 'Issued' THEN 1 END) AS issuedCopies, " +
-        "CASE WHEN COUNT(CASE WHEN book_copies.status = 'Available' THEN 1 END) > 0 " +
-        "THEN 1 ELSE 0 END AS available " +
-        "FROM books LEFT JOIN book_copies ON books.id = book_copies.book_id " +
-        "GROUP BY books.id ORDER BY books.id DESC"
-    ).all();
+        res.json(result.rows);
 
-    res.json(books);
-
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: "Unable to fetch books" });
+    }
 });
 
 // ==========================================
 // ADD BOOK / MULTIPLE COPIES
 // ==========================================
 
-app.post("/api/books", (req, res) => {
-
+app.post("/api/books", async (req, res) => {
     const { title, author, isbn } = req.body;
     const quantity = Number(req.body.quantity || 1);
 
@@ -156,61 +161,61 @@ app.post("/api/books", (req, res) => {
         });
     }
 
+    const client = await db.connect();
+
     try {
+        await client.query("BEGIN");
 
-        const addBook = db.transaction(() => {
+        const existing = await client.query(
+            "SELECT * FROM books WHERE isbn = $1 FOR UPDATE",
+            [isbn.trim()]
+        );
 
-            const existingBook = db.prepare(
-                "SELECT * FROM books WHERE isbn = ?"
-            ).get(isbn.trim());
+        let bookId;
 
-            let bookId;
+        if (existing.rows.length > 0) {
+            const book = existing.rows[0];
 
-            if (existingBook) {
-
-                if (
-                    existingBook.title.toLowerCase() !== title.trim().toLowerCase() ||
-                    existingBook.author.toLowerCase() !== author.trim().toLowerCase()
-                ) {
-                    throw new Error("ISBN already belongs to another book");
-                }
-
-                bookId = existingBook.id;
-
-            } else {
-
-                const result = db.prepare(
-                    "INSERT INTO books (title, author, isbn, total_copies, available) " +
-                    "VALUES (?, ?, ?, 0, 1)"
-                ).run(
-                    title.trim(),
-                    author.trim(),
-                    isbn.trim()
-                );
-
-                bookId = result.lastInsertRowid;
-
+            if (
+                book.title.toLowerCase() !== title.trim().toLowerCase() ||
+                book.author.toLowerCase() !== author.trim().toLowerCase()
+            ) {
+                throw new Error("ISBN already belongs to another book");
             }
 
-            const insertCopy = db.prepare(
-                "INSERT INTO book_copies (book_id, status) VALUES (?, 'Available')"
+            bookId = book.id;
+
+        } else {
+            const result = await client.query(
+                `INSERT INTO books
+                 (title, author, isbn, total_copies, available)
+                 VALUES ($1, $2, $3, 0, 1)
+                 RETURNING id`,
+                [title.trim(), author.trim(), isbn.trim()]
             );
 
-            for (let i = 0; i < quantity; i++) {
-                insertCopy.run(bookId);
-            }
+            bookId = result.rows[0].id;
+        }
 
-            db.prepare(
-                "UPDATE books SET total_copies = " +
-                "(SELECT COUNT(*) FROM book_copies WHERE book_id = ?), " +
-                "available = 1 WHERE id = ?"
-            ).run(bookId, bookId);
+        for (let i = 0; i < quantity; i++) {
+            await client.query(
+                `INSERT INTO book_copies (book_id, status)
+                 VALUES ($1, 'Available')`,
+                [bookId]
+            );
+        }
 
-            return bookId;
+        await client.query(
+            `UPDATE books
+             SET total_copies = (
+                 SELECT COUNT(*) FROM book_copies WHERE book_id = $1
+             ),
+             available = 1
+             WHERE id = $1`,
+            [bookId]
+        );
 
-        });
-
-        const bookId = addBook();
+        await client.query("COMMIT");
 
         res.status(201).json({
             message: quantity + " book copies added successfully",
@@ -219,6 +224,7 @@ app.post("/api/books", (req, res) => {
         });
 
     } catch (error) {
+        await client.query("ROLLBACK");
 
         res.status(400).json({
             message: error.message === "ISBN already belongs to another book"
@@ -226,87 +232,108 @@ app.post("/api/books", (req, res) => {
                 : "Unable to add book. Please check ISBN."
         });
 
+    } finally {
+        client.release();
     }
-
 });
 
 // ==========================================
 // DELETE BOOK
 // ==========================================
 
-app.delete("/api/books/:id", (req, res) => {
-
+app.delete("/api/books/:id", async (req, res) => {
     const bookId = Number(req.params.id);
 
-    const book = db.prepare(
-        "SELECT * FROM books WHERE id = ?"
-    ).get(bookId);
-
-    if (!book) {
-        return res.status(404).json({
-            message: "Book not found"
-        });
+    if (!Number.isInteger(bookId) || bookId <= 0) {
+        return res.status(400).json({ message: "Invalid Book ID" });
     }
 
-    const activeIssues = db.prepare(
-        "SELECT COUNT(*) AS count FROM issued_books " +
-        "WHERE book_id = ? AND return_date IS NULL"
-    ).get(bookId).count;
+    const client = await db.connect();
 
-    const historyCount = db.prepare(
-        "SELECT COUNT(*) AS count FROM issued_books WHERE book_id = ?"
-    ).get(bookId).count;
+    try {
+        await client.query("BEGIN");
 
-    if (activeIssues > 0 || historyCount > 0) {
-        return res.status(400).json({
-            message: "Cannot delete book while issue records exist"
-        });
+        const book = await client.query(
+            "SELECT * FROM books WHERE id = $1 FOR UPDATE",
+            [bookId]
+        );
+
+        if (book.rows.length === 0) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({ message: "Book not found" });
+        }
+
+        const history = await client.query(
+            "SELECT COUNT(*) FROM issued_books WHERE book_id = $1",
+            [bookId]
+        );
+
+        if (Number(history.rows[0].count) > 0) {
+            await client.query("ROLLBACK");
+            return res.status(400).json({
+                message: "Cannot delete book while issue records exist"
+            });
+        }
+
+        await client.query(
+            "DELETE FROM book_copies WHERE book_id = $1",
+            [bookId]
+        );
+
+        await client.query(
+            "DELETE FROM books WHERE id = $1",
+            [bookId]
+        );
+
+        await client.query("COMMIT");
+
+        res.json({ message: "Book deleted successfully" });
+
+    } catch (error) {
+        await client.query("ROLLBACK");
+        console.error(error);
+        res.status(500).json({ message: "Unable to delete book" });
+
+    } finally {
+        client.release();
     }
-
-    const deleteBook = db.transaction(() => {
-
-        db.prepare(
-            "DELETE FROM book_copies WHERE book_id = ?"
-        ).run(bookId);
-
-        db.prepare(
-            "DELETE FROM books WHERE id = ?"
-        ).run(bookId);
-
-    });
-
-    deleteBook();
-
-    res.json({
-        message: "Book deleted successfully"
-    });
-
 });
 
 // ==========================================
 // MEMBERS - GET ALL
 // ==========================================
 
-app.get("/api/members", (req, res) => {
+app.get("/api/members", async (req, res) => {
+    try {
+        const result = await db.query(`
+            SELECT
+                members.id,
+                members.name,
+                members.phone,
+                members.urn,
+                (
+                    SELECT COUNT(*)
+                    FROM issued_books
+                    WHERE issued_books.member_id = members.id
+                    AND issued_books.return_date IS NULL
+                )::INTEGER AS "issuedBooks"
+            FROM members
+            ORDER BY members.id DESC
+        `);
 
-    const members = db.prepare(
-        "SELECT members.id, members.name, members.phone, members.urn, " +
-        "(SELECT COUNT(*) FROM issued_books " +
-        "WHERE issued_books.member_id = members.id " +
-        "AND issued_books.return_date IS NULL) AS issuedBooks " +
-        "FROM members ORDER BY members.id DESC"
-    ).all();
+        res.json(result.rows);
 
-    res.json(members);
-
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: "Unable to fetch members" });
+    }
 });
 
 // ==========================================
 // REGISTER MEMBER WITH URN
 // ==========================================
 
-app.post("/api/members", (req, res) => {
-
+app.post("/api/members", async (req, res) => {
     const name = String(req.body.name || "").trim();
     const phone = String(req.body.phone || "").trim();
     const urn = String(req.body.urn || "").trim();
@@ -317,99 +344,110 @@ app.post("/api/members", (req, res) => {
         });
     }
 
-    const existingMember = db.prepare(
-        "SELECT id FROM members WHERE urn = ?"
-    ).get(urn);
-
-    if (existingMember) {
-        return res.status(409).json({
-            message: "This URN is already registered"
-        });
-    }
-
     try {
+        const result = await db.query(
+            `INSERT INTO members (name, phone, urn)
+             VALUES ($1, $2, $3)
+             ON CONFLICT (urn) WHERE urn IS NOT NULL AND urn != ''
+             DO NOTHING
+             RETURNING id`,
+            [name, phone, urn]
+        );
 
-        const result = db.prepare(
-            "INSERT INTO members (name, phone, urn) VALUES (?, ?, ?)"
-        ).run(name, phone, urn);
+        if (result.rows.length === 0) {
+            return res.status(409).json({
+                message: "This URN is already registered"
+            });
+        }
 
         res.status(201).json({
             message: "Student registered successfully",
-            id: result.lastInsertRowid,
+            id: result.rows[0].id,
             urn
         });
 
     } catch (error) {
-
         console.error(error);
-
         res.status(500).json({
             message: "Unable to register student"
         });
-
     }
-
 });
 
 // ==========================================
 // SEARCH STUDENT BY URN
 // ==========================================
 
-app.get("/api/members/urn/:urn", (req, res) => {
+app.get("/api/members/urn/:urn", async (req, res) => {
+    try {
+        const urn = String(req.params.urn || "").trim();
 
-    const urn = String(req.params.urn || "").trim();
+        const memberResult = await db.query(
+            "SELECT id, name, phone, urn FROM members WHERE urn = $1",
+            [urn]
+        );
 
-    const member = db.prepare(
-        "SELECT id, name, phone, urn FROM members WHERE urn = ?"
-    ).get(urn);
+        if (memberResult.rows.length === 0) {
+            return res.status(404).json({
+                message: "Student not found. Please check URN."
+            });
+        }
 
-    if (!member) {
-        return res.status(404).json({
-            message: "Student not found. Please check URN."
+        const member = memberResult.rows[0];
+
+        const issuedResult = await db.query(`
+            SELECT
+                issued_books.id AS "issueId",
+                issued_books.copy_id AS "copyId",
+                books.id AS "bookId",
+                books.title,
+                books.author,
+                books.isbn,
+                issued_books.issue_date AS "issueDate"
+            FROM issued_books
+            JOIN books ON books.id = issued_books.book_id
+            WHERE issued_books.member_id = $1
+            AND issued_books.return_date IS NULL
+            ORDER BY issued_books.id DESC
+        `, [member.id]);
+
+        const historyResult = await db.query(`
+            SELECT
+                issued_books.id AS "issueId",
+                issued_books.copy_id AS "copyId",
+                books.title,
+                books.author,
+                issued_books.issue_date AS "issueDate",
+                issued_books.return_date AS "returnDate",
+                CASE
+                    WHEN issued_books.return_date IS NULL
+                    THEN 'Issued'
+                    ELSE 'Returned'
+                END AS status
+            FROM issued_books
+            JOIN books ON books.id = issued_books.book_id
+            WHERE issued_books.member_id = $1
+            ORDER BY issued_books.id DESC
+        `, [member.id]);
+
+        res.json({
+            member,
+            totalIssued: issuedResult.rows.length,
+            issuedBooks: issuedResult.rows,
+            history: historyResult.rows
         });
+
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: "Unable to search student" });
     }
-
-    const issuedBooks = db.prepare(
-        "SELECT issued_books.id AS issueId, " +
-        "issued_books.copy_id AS copyId, " +
-        "books.id AS bookId, books.title, books.author, books.isbn, " +
-        "issued_books.issue_date AS issueDate " +
-        "FROM issued_books " +
-        "JOIN books ON books.id = issued_books.book_id " +
-        "WHERE issued_books.member_id = ? " +
-        "AND issued_books.return_date IS NULL " +
-        "ORDER BY issued_books.id DESC"
-    ).all(member.id);
-
-    const history = db.prepare(
-        "SELECT issued_books.id AS issueId, " +
-        "issued_books.copy_id AS copyId, " +
-        "books.title, books.author, " +
-        "issued_books.issue_date AS issueDate, " +
-        "issued_books.return_date AS returnDate, " +
-        "CASE WHEN issued_books.return_date IS NULL " +
-        "THEN 'Issued' ELSE 'Returned' END AS status " +
-        "FROM issued_books " +
-        "JOIN books ON books.id = issued_books.book_id " +
-        "WHERE issued_books.member_id = ? " +
-        "ORDER BY issued_books.id DESC"
-    ).all(member.id);
-
-    res.json({
-        member: member,
-        totalIssued: issuedBooks.length,
-        issuedBooks: issuedBooks,
-        history: history
-    });
-
 });
 
 // ==========================================
 // ISSUE BOOK - URN + MULTI COPY
 // ==========================================
 
-app.post("/api/issue", (req, res) => {
-
+app.post("/api/issue", async (req, res) => {
     const bookId = Number(req.body.bookId);
     const urn = String(req.body.urn || "").trim();
 
@@ -423,119 +461,120 @@ app.post("/api/issue", (req, res) => {
         });
     }
 
-    let member;
-
-    if (urn) {
-
-        member = db.prepare(
-            "SELECT * FROM members WHERE urn = ?"
-        ).get(urn);
-
-    } else if (memberId) {
-
-        member = db.prepare(
-            "SELECT * FROM members WHERE id = ?"
-        ).get(memberId);
-
-    }
-
-    if (!member) {
-        return res.status(404).json({
-            message: "Student not found. Please check URN."
-        });
-    }
-
-    const book = db.prepare(
-        "SELECT * FROM books WHERE id = ?"
-    ).get(bookId);
-
-    if (!book) {
-        return res.status(404).json({
-            message: "Book not found"
-        });
-    }
+    const client = await db.connect();
 
     try {
+        await client.query("BEGIN");
 
-        const issueBook = db.transaction(() => {
+        let memberResult;
 
-            const copy = db.prepare(
-                "SELECT id FROM book_copies " +
-                "WHERE book_id = ? AND status = 'Available' " +
-                "ORDER BY id ASC LIMIT 1"
-            ).get(bookId);
-
-            if (!copy) {
-                throw new Error("NO_COPIES_AVAILABLE");
-            }
-
-            db.prepare(
-                "UPDATE book_copies SET status = 'Issued' WHERE id = ?"
-            ).run(copy.id);
-
-            db.prepare(
-                "INSERT INTO issued_books " +
-                "(book_id, member_id, issue_date, copy_id) " +
-                "VALUES (?, ?, ?, ?)"
-            ).run(
-                bookId,
-                member.id,
-                new Date().toISOString(),
-                copy.id
+        if (urn) {
+            memberResult = await client.query(
+                "SELECT * FROM members WHERE urn = $1",
+                [urn]
             );
+        } else if (memberId) {
+            memberResult = await client.query(
+                "SELECT * FROM members WHERE id = $1",
+                [memberId]
+            );
+        } else {
+            await client.query("ROLLBACK");
+            return res.status(400).json({
+                message: "Student URN or Member ID is required"
+            });
+        }
 
-            const remaining = db.prepare(
-                "SELECT COUNT(*) AS count FROM book_copies " +
-                "WHERE book_id = ? AND status = 'Available'"
-            ).get(bookId).count;
+        if (memberResult.rows.length === 0) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({
+                message: "Student not found. Please check URN."
+            });
+        }
 
-            db.prepare(
-                "UPDATE books SET available = ? WHERE id = ?"
-            ).run(remaining > 0 ? 1 : 0, bookId);
+        const member = memberResult.rows[0];
 
-            return copy.id;
+        const bookResult = await client.query(
+            "SELECT * FROM books WHERE id = $1",
+            [bookId]
+        );
 
-        });
+        if (bookResult.rows.length === 0) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({ message: "Book not found" });
+        }
 
-        const copyId = issueBook();
+        const copyResult = await client.query(
+            `SELECT id FROM book_copies
+             WHERE book_id = $1 AND status = 'Available'
+             ORDER BY id ASC
+             LIMIT 1 FOR UPDATE`,
+            [bookId]
+        );
 
-        const activeCount = db.prepare(
-            "SELECT COUNT(*) AS count FROM issued_books " +
-            "WHERE member_id = ? AND return_date IS NULL"
-        ).get(member.id).count;
-
-        res.json({
-            message: "Book issued successfully",
-            copyId: copyId,
-            studentName: member.name,
-            urn: member.urn,
-            totalIssued: activeCount
-        });
-
-    } catch (error) {
-
-        if (error.message === "NO_COPIES_AVAILABLE") {
+        if (copyResult.rows.length === 0) {
+            await client.query("ROLLBACK");
             return res.status(400).json({
                 message: "No available copies of this book"
             });
         }
 
-        console.error(error);
+        const copyId = copyResult.rows[0].id;
 
-        res.status(500).json({
-            message: "Unable to issue book"
+        await client.query(
+            "UPDATE book_copies SET status = 'Issued' WHERE id = $1",
+            [copyId]
+        );
+
+        await client.query(
+            `INSERT INTO issued_books
+             (book_id, member_id, issue_date, copy_id)
+             VALUES ($1, $2, $3, $4)`,
+            [bookId, member.id, new Date().toISOString(), copyId]
+        );
+
+        const remaining = await client.query(
+            `SELECT COUNT(*) FROM book_copies
+             WHERE book_id = $1 AND status = 'Available'`,
+            [bookId]
+        );
+
+        await client.query(
+            "UPDATE books SET available = $1 WHERE id = $2",
+            [Number(remaining.rows[0].count) > 0 ? 1 : 0, bookId]
+        );
+
+        const activeCount = await client.query(
+            `SELECT COUNT(*) FROM issued_books
+             WHERE member_id = $1 AND return_date IS NULL`,
+            [member.id]
+        );
+
+        await client.query("COMMIT");
+
+        res.json({
+            message: "Book issued successfully",
+            copyId,
+            studentName: member.name,
+            urn: member.urn,
+            totalIssued: Number(activeCount.rows[0].count)
         });
 
-    }
+    } catch (error) {
+        await client.query("ROLLBACK");
+        console.error(error);
+        res.status(500).json({ message: "Unable to issue book" });
 
+    } finally {
+        client.release();
+    }
 });
 
 // ==========================================
 // RETURN BOOK - URN + COPY ID
 // ==========================================
 
-app.post("/api/return", (req, res) => {
-
+app.post("/api/return", async (req, res) => {
     const urn = String(req.body.urn || "").trim();
 
     const bookId = req.body.bookId
@@ -546,127 +585,137 @@ app.post("/api/return", (req, res) => {
         ? Number(req.body.copyId)
         : null;
 
-    let member = null;
-
-    if (urn) {
-
-        member = db.prepare(
-            "SELECT * FROM members WHERE urn = ?"
-        ).get(urn);
-
-        if (!member) {
-            return res.status(404).json({
-                message: "Student not found"
-            });
-        }
-
-    }
-
-    if (
-        !urn &&
-        (!Number.isInteger(bookId) || bookId <= 0)
-    ) {
-        return res.status(400).json({
-            message: "URN or valid Book ID is required"
-        });
-    }
-
-    let issue;
-
-    if (member && copyId) {
-
-        issue = db.prepare(
-            "SELECT * FROM issued_books " +
-            "WHERE member_id = ? AND copy_id = ? " +
-            "AND return_date IS NULL LIMIT 1"
-        ).get(member.id, copyId);
-
-    } else if (member && bookId) {
-
-        issue = db.prepare(
-            "SELECT * FROM issued_books " +
-            "WHERE member_id = ? AND book_id = ? " +
-            "AND return_date IS NULL ORDER BY id ASC LIMIT 1"
-        ).get(member.id, bookId);
-
-    } else if (member) {
-
-        const activeIssues = db.prepare(
-            "SELECT * FROM issued_books " +
-            "WHERE member_id = ? AND return_date IS NULL"
-        ).all(member.id);
-
-        if (activeIssues.length > 1) {
-            return res.status(400).json({
-                message: "Multiple books issued. Please provide Copy ID or Book ID."
-            });
-        }
-
-        issue = activeIssues[0];
-
-    } else if (copyId) {
-
-        issue = db.prepare(
-            "SELECT * FROM issued_books " +
-            "WHERE book_id = ? AND copy_id = ? " +
-            "AND return_date IS NULL LIMIT 1"
-        ).get(bookId, copyId);
-
-    } else {
-
-        issue = db.prepare(
-            "SELECT * FROM issued_books " +
-            "WHERE book_id = ? AND return_date IS NULL " +
-            "ORDER BY id ASC LIMIT 1"
-        ).get(bookId);
-
-    }
-
-    if (!issue) {
-        return res.status(404).json({
-            message: "No active issue found for this student/book"
-        });
-    }
+    const client = await db.connect();
 
     try {
+        await client.query("BEGIN");
 
-        const returnBook = db.transaction(() => {
+        let member = null;
 
-            db.prepare(
-                "UPDATE issued_books SET return_date = ? WHERE id = ?"
-            ).run(
-                new Date().toISOString(),
-                issue.id
+        if (urn) {
+            const result = await client.query(
+                "SELECT * FROM members WHERE urn = $1",
+                [urn]
             );
 
-            if (issue.copy_id) {
-                db.prepare(
-                    "UPDATE book_copies SET status = 'Available' WHERE id = ?"
-                ).run(issue.copy_id);
+            if (result.rows.length === 0) {
+                await client.query("ROLLBACK");
+                return res.status(404).json({
+                    message: "Student not found"
+                });
             }
 
-            const availableCount = db.prepare(
-                "SELECT COUNT(*) AS count FROM book_copies " +
-                "WHERE book_id = ? AND status = 'Available'"
-            ).get(issue.book_id).count;
+            member = result.rows[0];
+        }
 
-            db.prepare(
-                "UPDATE books SET available = ? WHERE id = ?"
-            ).run(
-                availableCount > 0 ? 1 : 0,
-                issue.book_id
+        if (
+            !urn &&
+            (!Number.isInteger(bookId) || bookId <= 0)
+        ) {
+            await client.query("ROLLBACK");
+            return res.status(400).json({
+                message: "URN or valid Book ID is required"
+            });
+        }
+
+        let issueResult;
+
+        if (member && copyId) {
+            issueResult = await client.query(
+                `SELECT * FROM issued_books
+                 WHERE member_id = $1 AND copy_id = $2
+                 AND return_date IS NULL
+                 LIMIT 1 FOR UPDATE`,
+                [member.id, copyId]
             );
 
-        });
+        } else if (member && bookId) {
+            issueResult = await client.query(
+                `SELECT * FROM issued_books
+                 WHERE member_id = $1 AND book_id = $2
+                 AND return_date IS NULL
+                 ORDER BY id ASC LIMIT 1 FOR UPDATE`,
+                [member.id, bookId]
+            );
 
-        returnBook();
+        } else if (member) {
+            issueResult = await client.query(
+                `SELECT * FROM issued_books
+                 WHERE member_id = $1 AND return_date IS NULL
+                 ORDER BY id ASC FOR UPDATE`,
+                [member.id]
+            );
 
-        const remaining = member
-            ? db.prepare(
-                "SELECT COUNT(*) AS count FROM issued_books " +
-                "WHERE member_id = ? AND return_date IS NULL"
-            ).get(member.id).count
-            : null;
+            if (issueResult.rows.length > 1) {
+                await client.query("ROLLBACK");
+                return res.status(400).json({
+                    message: "Multiple books issued. Please provide Copy ID or Book ID."
+                });
+            }
+
+        } else if (copyId) {
+            issueResult = await client.query(
+                `SELECT * FROM issued_books
+                 WHERE book_id = $1 AND copy_id = $2
+                 AND return_date IS NULL
+                 LIMIT 1 FOR UPDATE`,
+                [bookId, copyId]
+            );
+
+        } else {
+            issueResult = await client.query(
+                `SELECT * FROM issued_books
+                 WHERE book_id = $1 AND return_date IS NULL
+                 ORDER BY id ASC LIMIT 1 FOR UPDATE`,
+                [bookId]
+            );
+        }
+
+        const issue = issueResult.rows[0];
+
+        if (!issue) {
+            await client.query("ROLLBACK");
+            return res.status(404).json({
+                message: "No active issue found for this student/book"
+            });
+        }
+
+        await client.query(
+            "UPDATE issued_books SET return_date = $1 WHERE id = $2",
+            [new Date().toISOString(), issue.id]
+        );
+
+        if (issue.copy_id) {
+            await client.query(
+                "UPDATE book_copies SET status = 'Available' WHERE id = $1",
+                [issue.copy_id]
+            );
+        }
+
+        const availableCount = await client.query(
+            `SELECT COUNT(*) FROM book_copies
+             WHERE book_id = $1 AND status = 'Available'`,
+            [issue.book_id]
+        );
+
+        await client.query(
+            "UPDATE books SET available = $1 WHERE id = $2",
+            [Number(availableCount.rows[0].count) > 0 ? 1 : 0, issue.book_id]
+        );
+
+        let remaining = null;
+
+        if (member) {
+            const result = await client.query(
+                `SELECT COUNT(*) FROM issued_books
+                 WHERE member_id = $1 AND return_date IS NULL`,
+                [member.id]
+            );
+
+            remaining = Number(result.rows[0].count);
+        }
+
+        await client.query("COMMIT");
 
         res.json({
             message: "Book returned successfully",
@@ -676,88 +725,97 @@ app.post("/api/return", (req, res) => {
         });
 
     } catch (error) {
-
+        await client.query("ROLLBACK");
         console.error(error);
+        res.status(500).json({ message: "Unable to return book" });
 
-        res.status(500).json({
-            message: "Unable to return book"
-        });
-
+    } finally {
+        client.release();
     }
-
 });
 
 // ==========================================
 // ISSUE HISTORY
 // ==========================================
 
-app.get("/api/issues", (req, res) => {
+app.get("/api/issues", async (req, res) => {
+    try {
+        const result = await db.query(`
+            SELECT
+                issued_books.id,
+                issued_books.copy_id,
+                books.id AS book_id,
+                books.title AS book_title,
+                books.author AS book_author,
+                books.isbn,
+                members.id AS member_id,
+                members.name AS member_name,
+                members.phone AS member_phone,
+                members.urn AS member_urn,
+                issued_books.issue_date,
+                issued_books.return_date,
+                CASE
+                    WHEN issued_books.return_date IS NULL
+                    THEN 'Issued'
+                    ELSE 'Returned'
+                END AS status
+            FROM issued_books
+            JOIN books ON issued_books.book_id = books.id
+            JOIN members ON issued_books.member_id = members.id
+            ORDER BY issued_books.id DESC
+        `);
 
-    const history = db.prepare(
-        "SELECT issued_books.id, issued_books.copy_id, " +
-        "books.id AS book_id, books.title AS book_title, " +
-        "books.author AS book_author, books.isbn, " +
-        "members.id AS member_id, members.name AS member_name, " +
-        "members.phone AS member_phone, members.urn AS member_urn, " +
-        "issued_books.issue_date, issued_books.return_date, " +
-        "CASE WHEN issued_books.return_date IS NULL " +
-        "THEN 'Issued' ELSE 'Returned' END AS status " +
-        "FROM issued_books " +
-        "JOIN books ON issued_books.book_id = books.id " +
-        "JOIN members ON issued_books.member_id = members.id " +
-        "ORDER BY issued_books.id DESC"
-    ).all();
+        res.json(result.rows);
 
-    res.json(history);
-
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: "Unable to fetch history" });
+    }
 });
 
 // ==========================================
 // DASHBOARD STATISTICS
 // ==========================================
 
-app.get("/api/dashboard", (req, res) => {
+app.get("/api/dashboard", async (req, res) => {
+    try {
+        const result = await db.query(`
+            SELECT
+                (SELECT COUNT(*) FROM book_copies)::INTEGER AS "totalBooks",
+                (SELECT COUNT(*) FROM members)::INTEGER AS "totalMembers",
+                (SELECT COUNT(*) FROM book_copies
+                 WHERE status = 'Issued')::INTEGER AS "totalIssued",
+                (SELECT COUNT(*) FROM book_copies
+                 WHERE status = 'Available')::INTEGER AS "availableBooks"
+        `);
 
-    const totalBooks = db.prepare(
-        "SELECT COUNT(*) AS count FROM book_copies"
-    ).get().count;
+        res.json(result.rows[0]);
 
-    const totalMembers = db.prepare(
-        "SELECT COUNT(*) AS count FROM members"
-    ).get().count;
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ message: "Unable to fetch dashboard" });
+    }
+});
 
-    const totalIssued = db.prepare(
-        "SELECT COUNT(*) AS count FROM book_copies WHERE status = 'Issued'"
-    ).get().count;
+// ==========================================
+// START SERVER AFTER DATABASE INITIALIZATION
+// ==========================================
 
-    const availableBooks = db.prepare(
-        "SELECT COUNT(*) AS count FROM book_copies WHERE status = 'Available'"
-    ).get().count;
-
-    res.json({
-        totalBooks,
-        totalMembers,
-        totalIssued,
-        availableBooks
+db.ready.then(() => {
+    const server = app.listen(PORT, "0.0.0.0", () => {
+        console.log("================================");
+        console.log("LUMINA PostgreSQL Connected!");
+        console.log("URN-Based Student System Ready!");
+        console.log("Multi-Copy System Ready!");
+        console.log("LUMINA Server running on port " + PORT);
+        console.log("================================");
     });
 
-});
+    server.on("error", (error) => {
+        console.error("SERVER ERROR:", error);
+    });
 
-// ==========================================
-// START SERVER
-// ==========================================
-
-const server = app.listen(PORT, "0.0.0.0", () => {
-
-    console.log("================================");
-    console.log("LUMINA Database Connected!");
-    console.log("URN-Based Student System Ready!");
-    console.log("Multi-Copy System Ready!");
-    console.log("LUMINA Server running on port " + PORT);
-    console.log("================================");
-
-});
-
-server.on("error", (error) => {
-    console.error("SERVER ERROR:", error);
+}).catch((error) => {
+    console.error("DATABASE INITIALIZATION FAILED:", error.message);
+    process.exit(1);
 });

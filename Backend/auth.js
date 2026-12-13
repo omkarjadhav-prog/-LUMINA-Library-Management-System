@@ -1,3 +1,8 @@
+// ==========================================
+// LUMINA - AUTHENTICATION
+// PostgreSQL Version
+// ==========================================
+
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -5,7 +10,6 @@ const db = require("./database");
 
 const router = express.Router();
 
-// COOKIE SETTINGS
 const cookieOptions = {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -13,10 +17,13 @@ const cookieOptions = {
     maxAge: 8 * 60 * 60 * 1000
 };
 
+// ==========================================
 // ADMIN REGISTRATION
-router.post("/register", async (req, res) => {
+// ==========================================
 
+router.post("/register", async (req, res) => {
     try {
+        await db.ready;
 
         const { name, email, password } = req.body;
 
@@ -28,25 +35,26 @@ router.post("/register", async (req, res) => {
 
         if (password.length < 8) {
             return res.status(400).json({
-                message: "Password must contain at least 8 characters"
+                message: "Password must be at least 8 characters"
             });
         }
 
-        const adminCount = db.prepare(
-            "SELECT COUNT(*) AS count FROM admins"
-        ).get().count;
+        const adminCount = await db.query(
+            "SELECT COUNT(*) FROM admins"
+        );
 
-        if (adminCount > 0) {
+        if (Number(adminCount.rows[0].count) > 0) {
             return res.status(403).json({
-                message: "Admin registration is already closed"
+                message: "Admin registration is disabled"
             });
         }
 
-        const existingAdmin = db.prepare(
-            "SELECT id FROM admins WHERE email = ?"
-        ).get(email.toLowerCase());
+        const existingAdmin = await db.query(
+            "SELECT id FROM admins WHERE email = $1",
+            [email]
+        );
 
-        if (existingAdmin) {
+        if (existingAdmin.rows.length > 0) {
             return res.status(409).json({
                 message: "Email already registered"
             });
@@ -54,18 +62,18 @@ router.post("/register", async (req, res) => {
 
         const passwordHash = await bcrypt.hash(password, 12);
 
-        db.prepare(`
-            INSERT INTO admins (name, email, password_hash)
-            VALUES (?, ?, ?)
-        `).run(name.trim(), email.trim().toLowerCase(), passwordHash);
+        await db.query(
+            `INSERT INTO admins (name, email, password_hash)
+             VALUES ($1, $2, $3)`,
+            [name, email, passwordHash]
+        );
 
         res.status(201).json({
-            message: "Admin registered successfully! Please login."
+            message: "Admin registered successfully"
         });
 
     } catch (error) {
-
-        console.error("Registration Error:", error);
+        console.error("Registration Error:", error.message);
 
         res.status(500).json({
             message: "Registration failed"
@@ -73,10 +81,13 @@ router.post("/register", async (req, res) => {
     }
 });
 
+// ==========================================
 // ADMIN LOGIN
-router.post("/login", async (req, res) => {
+// ==========================================
 
+router.post("/login", async (req, res) => {
     try {
+        await db.ready;
 
         const { email, password } = req.body;
 
@@ -86,22 +97,25 @@ router.post("/login", async (req, res) => {
             });
         }
 
-        const admin = db.prepare(
-            "SELECT * FROM admins WHERE email = ?"
-        ).get(email.trim().toLowerCase());
+        const result = await db.query(
+            "SELECT * FROM admins WHERE email = $1",
+            [email]
+        );
 
-        if (!admin) {
+        if (result.rows.length === 0) {
             return res.status(401).json({
                 message: "Invalid email or password"
             });
         }
 
-        const passwordMatch = await bcrypt.compare(
+        const admin = result.rows[0];
+
+        const isMatch = await bcrypt.compare(
             password,
             admin.password_hash
         );
 
-        if (!passwordMatch) {
+        if (!isMatch) {
             return res.status(401).json({
                 message: "Invalid email or password"
             });
@@ -118,10 +132,10 @@ router.post("/login", async (req, res) => {
             }
         );
 
-        res.cookie("lumina_token", token, cookieOptions);
+        res.cookie("token", token, cookieOptions);
 
         res.json({
-            message: "Login successful!",
+            message: "Login successful",
             admin: {
                 id: admin.id,
                 name: admin.name,
@@ -130,8 +144,7 @@ router.post("/login", async (req, res) => {
         });
 
     } catch (error) {
-
-        console.error("Login Error:", error);
+        console.error("Login Error:", error.message);
 
         res.status(500).json({
             message: "Login failed"
@@ -139,16 +152,19 @@ router.post("/login", async (req, res) => {
     }
 });
 
-// CHECK LOGIN STATUS
-router.get("/me", (req, res) => {
+// ==========================================
+// CHECK ADMIN SESSION
+// ==========================================
 
+router.get("/me", async (req, res) => {
     try {
+        await db.ready;
 
-        const token = req.cookies.lumina_token;
+        const token = req.cookies.token;
 
         if (!token) {
             return res.status(401).json({
-                message: "Not logged in"
+                message: "Not authenticated"
             });
         }
 
@@ -157,37 +173,42 @@ router.get("/me", (req, res) => {
             process.env.JWT_SECRET
         );
 
-        const admin = db.prepare(
-            "SELECT id, name, email FROM admins WHERE id = ?"
-        ).get(decoded.id);
+        const result = await db.query(
+            "SELECT id, name, email FROM admins WHERE id = $1",
+            [decoded.id]
+        );
 
-        if (!admin) {
+        if (result.rows.length === 0) {
             return res.status(401).json({
                 message: "Admin not found"
             });
         }
 
-        res.json({ admin });
+        res.json({
+            authenticated: true,
+            admin: result.rows[0]
+        });
 
     } catch (error) {
-
         res.status(401).json({
-            message: "Session expired. Please login again."
+            message: "Invalid or expired session"
         });
     }
 });
 
+// ==========================================
 // ADMIN LOGOUT
-router.post("/logout", (req, res) => {
+// ==========================================
 
-    res.clearCookie("lumina_token", {
+router.post("/logout", (req, res) => {
+    res.clearCookie("token", {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "strict"
     });
 
     res.json({
-        message: "Logged out successfully"
+        message: "Logout successful"
     });
 });
 
