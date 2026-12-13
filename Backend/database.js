@@ -1,14 +1,28 @@
 // ==========================================
 // LUMINA - SMART LIBRARY SYSTEM
 // Multi-Copy + URN Database Management
+// Render Persistent Database Support
 // ==========================================
 
 const Database = require("better-sqlite3");
 const path = require("path");
+const fs = require("fs");
 
-const db = new Database(
-    path.join(__dirname, "../library.db")
-);
+// ==========================================
+// DATABASE PATH
+// ==========================================
+
+const DB_PATH = process.env.DB_PATH ||
+    path.join(__dirname, "../library.db");
+
+// Ensure database directory exists
+const DB_DIRECTORY = path.dirname(DB_PATH);
+
+if (!fs.existsSync(DB_DIRECTORY)) {
+    fs.mkdirSync(DB_DIRECTORY, { recursive: true });
+}
+
+const db = new Database(DB_PATH);
 
 db.pragma("foreign_keys = ON");
 
@@ -176,6 +190,7 @@ initializeDatabase();
 
 console.log("================================");
 console.log("LUMINA Database Connected!");
+console.log("Database Location:", DB_PATH);
 console.log("Multi-Copy System Initialized!");
 console.log("URN System Initialized!");
 console.log("================================");

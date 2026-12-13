@@ -1,6 +1,7 @@
 // ==========================================
 // LUMINA - SMART LIBRARY SYSTEM
 // Secure Multi-Copy + URN Backend
+// Render Deployment Ready
 // ==========================================
 
 const express = require("express");
@@ -17,7 +18,9 @@ const db = require("./database");
 const authRoutes = require("./auth");
 
 const app = express();
-const PORT = 3000;
+
+// RENDER DYNAMIC PORT SUPPORT
+const PORT = process.env.PORT || 3000;
 
 const FRONTEND_PATH = path.join(__dirname, "../Frontend");
 
@@ -408,7 +411,6 @@ app.get("/api/members/urn/:urn", (req, res) => {
 app.post("/api/issue", (req, res) => {
 
     const bookId = Number(req.body.bookId);
-
     const urn = String(req.body.urn || "").trim();
 
     const memberId = req.body.memberId
@@ -745,13 +747,13 @@ app.get("/api/dashboard", (req, res) => {
 // START SERVER
 // ==========================================
 
-const server = app.listen(PORT, () => {
+const server = app.listen(PORT, "0.0.0.0", () => {
 
     console.log("================================");
     console.log("LUMINA Database Connected!");
     console.log("URN-Based Student System Ready!");
     console.log("Multi-Copy System Ready!");
-    console.log("LUMINA Server running at http://localhost:" + PORT);
+    console.log("LUMINA Server running on port " + PORT);
     console.log("================================");
 
 });
