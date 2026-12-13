@@ -179,6 +179,7 @@ function getStudentName(item) {
 function getStudentURN(item) {
 
     return item.member_urn ||
+        item.memberUrn ||
         item.urn ||
         item.student_urn ||
         "—";
@@ -191,6 +192,27 @@ function getPhone(item) {
         item.member_phone ||
         item.phone_number ||
         "—";
+}
+
+
+// Supports both PostgreSQL camelCase and snake_case fields
+function getCopyId(item) {
+    return item.copyId ?? item.copy_id ?? null;
+}
+
+
+function getBookId(item) {
+    return item.bookId ?? item.book_id ?? null;
+}
+
+
+function getIssueDate(item) {
+    return item.issueDate ?? item.issue_date ?? null;
+}
+
+
+function getReturnDate(item) {
+    return item.returnDate ?? item.return_date ?? null;
 }
 
 
@@ -656,15 +678,15 @@ async function searchStudentByURN() {
             issuedBody.innerHTML = issuedBooks.map(book => `
 
                 <tr>
-                    <td>${escapeHTML(book.book_id)}</td>
+                    <td>${escapeHTML(getBookId(book) ?? "—")}</td>
 
-                    <td>${escapeHTML(book.copy_id)}</td>
+                    <td>${escapeHTML(getCopyId(book) ?? "—")}</td>
 
                     <td>${escapeHTML(getBookTitle(book))}</td>
 
                     <td>${escapeHTML(getBookAuthor(book))}</td>
 
-                    <td>${formatDate(book.issue_date)}</td>
+                    <td>${formatDate(getIssueDate(book))}</td>
                 </tr>
 
             `).join("");
@@ -687,11 +709,11 @@ async function searchStudentByURN() {
                 <tr>
                     <td>${escapeHTML(getBookTitle(item))}</td>
 
-                    <td>${escapeHTML(item.copy_id)}</td>
+                    <td>${escapeHTML(getCopyId(item) ?? "—")}</td>
 
-                    <td>${formatDate(item.issue_date)}</td>
+                    <td>${formatDate(getIssueDate(item))}</td>
 
-                    <td>${formatDate(item.return_date)}</td>
+                    <td>${formatDate(getReturnDate(item))}</td>
 
                     <td>${escapeHTML(item.status)}</td>
                 </tr>
@@ -1058,30 +1080,36 @@ async function searchStudentForReturn() {
             return;
         }
 
-        tbody.innerHTML = issuedBooks.map(book => `
+        tbody.innerHTML = issuedBooks.map(book => {
 
-            <tr>
+            const copyId = getCopyId(book);
+            const bookId = getBookId(book);
 
-                <td>${escapeHTML(getBookTitle(book))}</td>
+            return `
 
-                <td>${escapeHTML(getBookAuthor(book))}</td>
+                <tr>
 
-                <td>${escapeHTML(book.copy_id)}</td>
+                    <td>${escapeHTML(getBookTitle(book))}</td>
 
-                <td>${formatDate(book.issue_date)}</td>
+                    <td>${escapeHTML(getBookAuthor(book))}</td>
 
-                <td>
-                    <button onclick="returnSpecificCopy(
-                        ${Number(book.copy_id)},
-                        ${Number(book.book_id)}
-                    )">
-                        Return
-                    </button>
-                </td>
+                    <td>${escapeHTML(copyId ?? "—")}</td>
 
-            </tr>
+                    <td>${formatDate(getIssueDate(book))}</td>
 
-        `).join("");
+                    <td>
+                        <button
+                            onclick="returnSpecificCopy(${Number(copyId)}, ${Number(bookId)})"
+                            ${copyId == null || bookId == null ? "disabled" : ""}>
+                            Return
+                        </button>
+                    </td>
+
+                </tr>
+
+            `;
+
+        }).join("");
 
     } catch (error) {
 
@@ -1105,6 +1133,10 @@ async function returnSpecificCopy(copyId, bookId) {
         return showMessage("Student URN is missing.");
     }
 
+    if (!Number.isInteger(Number(copyId)) || !Number.isInteger(Number(bookId))) {
+        return showMessage("Invalid Copy ID or Book ID.");
+    }
+
     if (!confirm(`Confirm return of Copy ID ${copyId}?`)) {
         return;
     }
@@ -1117,8 +1149,8 @@ async function returnSpecificCopy(copyId, bookId) {
 
             body: JSON.stringify({
                 urn,
-                copyId,
-                bookId
+                copyId: Number(copyId),
+                bookId: Number(bookId)
             })
 
         });
@@ -1174,7 +1206,7 @@ async function displayIssueHistory() {
                 String(getStudentName(item)).toLowerCase().includes(search) ||
                 String(getStudentURN(item)).toLowerCase().includes(search) ||
                 String(getPhone(item)).toLowerCase().includes(search) ||
-                String(item.copy_id || "").includes(search) ||
+                String(getCopyId(item) ?? "").includes(search) ||
                 String(item.status || "").toLowerCase().includes(search)
             );
 
@@ -1213,7 +1245,7 @@ async function displayIssueHistory() {
 
                 <td>${escapeHTML(item.id)}</td>
 
-                <td>${escapeHTML(item.copy_id)}</td>
+                <td>${escapeHTML(getCopyId(item) ?? "—")}</td>
 
                 <td>${escapeHTML(getBookTitle(item))}</td>
 
@@ -1225,9 +1257,9 @@ async function displayIssueHistory() {
 
                 <td>${escapeHTML(getPhone(item))}</td>
 
-                <td>${formatDate(item.issue_date)}</td>
+                <td>${formatDate(getIssueDate(item))}</td>
 
-                <td>${formatDate(item.return_date)}</td>
+                <td>${formatDate(getReturnDate(item))}</td>
 
                 <td>${escapeHTML(item.status)}</td>
 
